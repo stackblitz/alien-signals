@@ -113,20 +113,25 @@ export function endBatch() {
 	}
 }
 
+const signalSet = new WeakSet<Function>();
+const computedSet = new WeakSet<Function>();
+const effectSet = new WeakSet<Function>();
+const effectScopeSet = new WeakSet<Function>();
+
 export function isSignal(fn: () => void): boolean {
-	return fn.name === 'bound ' + signalOper.name;
+	return signalSet.has(fn);
 }
 
 export function isComputed(fn: () => void): boolean {
-	return fn.name === 'bound ' + computedOper.name;
+	return computedSet.has(fn);
 }
 
 export function isEffect(fn: () => void): boolean {
-	return fn.name === 'bound ' + effectOper.name;
+	return effectSet.has(fn);
 }
 
 export function isEffectScope(fn: () => void): boolean {
-	return fn.name === 'bound ' + effectScopeOper.name;
+	return effectScopeSet.has(fn);
 }
 
 export function signal<T>(): {
@@ -141,17 +146,19 @@ export function signal<T>(initialValue?: T): {
 	(): T | undefined;
 	(value: T | undefined): void;
 } {
-	return signalOper.bind({
+	const fn = signalOper.bind({
 		currentValue: initialValue,
 		pendingValue: initialValue,
 		subs: undefined,
 		subsTail: undefined,
 		flags: ReactiveFlags.Mutable,
 	}) as () => T | undefined;
+	signalSet.add(fn);
+	return fn;
 }
 
 export function computed<T>(getter: (previousValue?: T) => T): () => T {
-	return computedOper.bind({
+	const fn = computedOper.bind({
 		value: undefined,
 		subs: undefined,
 		subsTail: undefined,
@@ -160,6 +167,8 @@ export function computed<T>(getter: (previousValue?: T) => T): () => T {
 		flags: ReactiveFlags.None,
 		getter: getter as (previousValue?: unknown) => unknown,
 	}) as () => T;
+	computedSet.add(fn);
+	return fn;
 }
 
 export function effect(fn: () => void | (() => void)): () => void {
@@ -185,7 +194,9 @@ export function effect(fn: () => void | (() => void)): () => void {
 		activeSub = prevSub;
 		e.flags &= ~ReactiveFlags.RecursedCheck;
 	}
-	return effectOper.bind(e);
+	const stop = effectOper.bind(e);
+	effectSet.add(stop);
+	return stop;
 }
 
 export function effectScope(fn: () => void): () => void {
@@ -206,7 +217,9 @@ export function effectScope(fn: () => void): () => void {
 	} finally {
 		activeSub = prevSub;
 	}
-	return effectScopeOper.bind(e);
+	const stop = effectScopeOper.bind(e);
+	effectScopeSet.add(stop);
+	return stop;
 }
 
 export function trigger(fn: () => void) {
