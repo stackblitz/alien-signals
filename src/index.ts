@@ -179,7 +179,8 @@ export function effect(fn: () => void | (() => void)): () => void {
 	}
 	try {
 		++runDepth;
-		e.cleanup = e.fn();
+		const result = e.fn();
+		e.cleanup = typeof result === 'function' ? result : undefined;
 	} finally {
 		--runDepth;
 		activeSub = prevSub;
@@ -301,7 +302,8 @@ function run(e: EffectNode): void {
 		try {
 			++cycle;
 			++runDepth;
-			e.cleanup = e.fn();
+			const result = e.fn();
+		e.cleanup = typeof result === 'function' ? result : undefined;
 		} finally {
 			--runDepth;
 			activeSub = prevSub;
