@@ -232,3 +232,13 @@ test('outer effect keeps responding to its own dep after inner re-runs', () => {
 	a(1);
 	expect(outerRuns).toBe(2);
 });
+
+test('should ignore a non-function return value of an effect callback', () => {
+	const src = signal(1);
+	const stop = effect((() => src() + 1) as () => void);
+
+	expect(() => {
+		src(2);
+	}).not.toThrow();
+	expect(() => stop()).not.toThrow();
+});
