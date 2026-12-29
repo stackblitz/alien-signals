@@ -52,12 +52,27 @@ const {
 	notify(effect: EffectNode) {
 		let insertIndex = queuedLength;
 		let firstInsertedIndex = insertIndex;
+		let throughScope = false;
 
 		do {
 			queued[insertIndex++] = effect;
 			effect.flags &= ~ReactiveFlags.Watching;
 			effect = effect.subs?.sub as EffectNode;
-			if (effect === undefined || !(effect.flags & ReactiveFlags.Watching)) {
+			if (effect === undefined) {
+				break;
+			}
+			if (!(effect.flags & ReactiveFlags.Watching)) {
+				// Scopes are never queued, but the effect around them still has to run first
+				while (effect !== undefined && !('fn' in effect || 'getter' in effect)) {
+					effect = (effect as ReactiveNode).subs?.sub as EffectNode;
+					throughScope = true;
+				}
+				if (effect === undefined || !(effect.flags & ReactiveFlags.Watching)) {
+					break;
+				}
+			}
+			// Do not queue an effect that is still running, it would re-run on its own writes
+			if (throughScope && effect.flags & ReactiveFlags.RecursedCheck) {
 				break;
 			}
 		} while (true);
